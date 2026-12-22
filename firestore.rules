@@ -1,0 +1,183 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global Default-Deny Safety Net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Primitive Helpers ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isVerifiedUser() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    // --- Entity Validation Blueprints ---
+    function isValidUserAccount(data, userId) {
+      return data.keys().hasAll(['uid', 'displayName', 'email', 'activeCareerId', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'displayName', 'email', 'activeCareerId', 'createdAt', 'updatedAt'])
+        && data.uid == userId
+        && isValidId(data.uid)
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 100
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 160
+        && isValidId(data.activeCareerId)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCareerSummary(data, userId, careerId) {
+      return data.keys().hasAll([
+          'ownerId', 'careerId', 'version', 'seasonLabel', 'seasonStartYear',
+          'currentDateISO', 'currency', 'userClubId', 'userLeagueKey', 'userDivIndex',
+          'clubName', 'manager', 'tacticsState', 'boardAndFinance',
+          'academyAndMarket', 'competitionsAndAwards', 'newsFeed', 'partitionKeys',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'careerId', 'version', 'seasonLabel', 'seasonStartYear',
+          'currentDateISO', 'currency', 'userClubId', 'userLeagueKey', 'userDivIndex',
+          'clubName', 'manager', 'tacticsState', 'boardAndFinance',
+          'academyAndMarket', 'competitionsAndAwards', 'newsFeed', 'partitionKeys',
+          'createdAt', 'updatedAt'
+        ])
+        && data.ownerId == userId
+        && isValidId(data.ownerId)
+        && data.careerId == careerId
+        && isValidId(data.careerId)
+        && data.version is int && data.version >= 4 && data.version <= 99
+        && data.seasonLabel is string && data.seasonLabel.size() >= 4 && data.seasonLabel.size() <= 24
+        && data.seasonStartYear is int && data.seasonStartYear >= 2024 && data.seasonStartYear <= 2200
+        && data.currentDateISO is string && data.currentDateISO.size() == 10 && data.currentDateISO.matches('^\\d{4}-\\d{2}-\\d{2}$')
+        && data.currency in ['EUR', 'IDR']
+        && data.userClubId is string && data.userClubId.size() >= 1 && data.userClubId.size() <= 128
+        && data.userLeagueKey is string && data.userLeagueKey.size() >= 1 && data.userLeagueKey.size() <= 64
+        && data.userDivIndex is int && data.userDivIndex >= 0 && data.userDivIndex <= 4
+        && data.clubName is string && data.clubName.size() >= 1 && data.clubName.size() <= 100
+        && data.manager is map
+        && data.tacticsState is map
+        && data.boardAndFinance is map
+        && data.academyAndMarket is map
+        && data.competitionsAndAwards is map
+        && data.newsFeed is list && data.newsFeed.size() <= 60
+        && (data.newsFeed.size() == 0 || data.newsFeed[0] is map)
+        && data.partitionKeys is list && data.partitionKeys.size() <= 60
+        && (data.partitionKeys.size() == 0 || data.partitionKeys[0] is string)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidLeaguePartition(data, userId, careerId, partitionId) {
+      return data.keys().hasAll([
+          'ownerId', 'careerId', 'partitionId', 'leagueKey', 'divIndex',
+          'leagueMeta', 'divisionData', 'clubSquads', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'careerId', 'partitionId', 'leagueKey', 'divIndex',
+          'leagueMeta', 'divisionData', 'clubSquads', 'updatedAt'
+        ])
+        && data.ownerId == userId
+        && isValidId(data.ownerId)
+        && data.careerId == careerId
+        && isValidId(data.careerId)
+        && data.partitionId == partitionId
+        && isValidId(data.partitionId)
+        && data.leagueKey is string && data.leagueKey.size() >= 1 && data.leagueKey.size() <= 64
+        && data.divIndex is int && data.divIndex >= 0 && data.divIndex <= 4
+        && data.leagueMeta is map
+        && data.divisionData is map
+        && data.clubSquads is map
+        && data.updatedAt is timestamp;
+    }
+
+    // --- Collection Rules ---
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow list: if false;
+      allow create: if isValidId(userId)
+        && isOwner(userId)
+        && isValidUserAccount(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(userId)
+        && isOwner(userId)
+        && isValidUserAccount(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'email', 'activeCareerId', 'updatedAt']);
+      allow delete: if isValidId(userId) && isOwner(userId);
+
+      match /careers/{careerId} {
+        allow get: if isValidId(userId) && isValidId(careerId) && isOwner(userId);
+        allow list: if isOwner(userId) && existing().ownerId == request.auth.uid;
+        allow create: if isValidId(userId) && isValidId(careerId)
+          && isOwner(userId)
+          && isValidCareerSummary(incoming(), userId, careerId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isValidId(userId) && isValidId(careerId)
+          && isOwner(userId)
+          && isValidCareerSummary(incoming(), userId, careerId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().careerId == existing().careerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'version', 'seasonLabel', 'seasonStartYear', 'currentDateISO', 'currency',
+            'userClubId', 'userLeagueKey', 'userDivIndex', 'clubName', 'manager',
+            'tacticsState', 'boardAndFinance', 'academyAndMarket',
+            'competitionsAndAwards', 'newsFeed', 'partitionKeys', 'updatedAt'
+          ]);
+        allow delete: if isValidId(userId) && isValidId(careerId) && isOwner(userId);
+
+        match /leaguePartitions/{partitionId} {
+          allow get: if isValidId(userId) && isValidId(careerId) && isValidId(partitionId)
+            && isOwner(userId)
+            && get(/databases/$(database)/documents/users/$(userId)/careers/$(careerId)).data.ownerId == request.auth.uid;
+          allow list: if isOwner(userId)
+            && existing().ownerId == request.auth.uid
+            && get(/databases/$(database)/documents/users/$(userId)/careers/$(careerId)).data.ownerId == request.auth.uid;
+          allow create: if isValidId(userId) && isValidId(careerId) && isValidId(partitionId)
+            && isOwner(userId)
+            && isValidLeaguePartition(incoming(), userId, careerId, partitionId)
+            && incoming().updatedAt == request.time
+            && exists(/databases/$(database)/documents/users/$(userId)/careers/$(careerId))
+            && get(/databases/$(database)/documents/users/$(userId)/careers/$(careerId)).data.ownerId == request.auth.uid;
+          allow update: if isValidId(userId) && isValidId(careerId) && isValidId(partitionId)
+            && isOwner(userId)
+            && isValidLeaguePartition(incoming(), userId, careerId, partitionId)
+            && incoming().ownerId == existing().ownerId
+            && incoming().careerId == existing().careerId
+            && incoming().partitionId == existing().partitionId
+            && incoming().updatedAt == request.time
+            && get(/databases/$(database)/documents/users/$(userId)/careers/$(careerId)).data.ownerId == request.auth.uid
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'leagueKey', 'divIndex', 'leagueMeta', 'divisionData', 'clubSquads', 'updatedAt'
+            ]);
+          allow delete: if isValidId(userId) && isValidId(careerId) && isValidId(partitionId)
+            && isOwner(userId)
+            && get(/databases/$(database)/documents/users/$(userId)/careers/$(careerId)).data.ownerId == request.auth.uid;
+        }
+      }
+    }
+  }
+}

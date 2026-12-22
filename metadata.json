@@ -1,0 +1,8 @@
+{
+  "name": "PIXEL MANAGER FOOTBALL v 1.1",
+  "description": "Game simulasi menjadi manajer sepak bola lengkap dengan statistik pemain, grafik market value, kalender musim, jadwal pertandingan, data pemain dan klub dunia, bursa transfer, serta peringkat klub dan Tim Nasional",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

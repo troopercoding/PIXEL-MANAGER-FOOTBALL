@@ -1,0 +1,223 @@
+{
+  "entities": {
+    "UserAccount": {
+      "title": "UserAccount",
+      "description": "Akun manajer pribadi untuk sinkronisasi progres karier antar sesi login dan logout.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "email": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 160
+        },
+        "activeCareerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "displayName", "email", "activeCareerId", "createdAt", "updatedAt"]
+    },
+    "CareerSummary": {
+      "title": "CareerSummary",
+      "description": "Data inti karier manajer (profil, taktik, kalender, keuangan, sponsor, FFP, akademi, kompetisi, penghargaan, dan berita).",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "careerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "version": {
+          "type": "integer"
+        },
+        "seasonLabel": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 24
+        },
+        "seasonStartYear": {
+          "type": "integer"
+        },
+        "currentDateISO": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        },
+        "currency": {
+          "type": "string",
+          "enum": ["EUR", "IDR"],
+          "maxLength": 8
+        },
+        "userClubId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "userLeagueKey": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "userDivIndex": {
+          "type": "integer"
+        },
+        "clubName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "manager": {
+          "type": "object"
+        },
+        "tacticsState": {
+          "type": "object"
+        },
+        "boardAndFinance": {
+          "type": "object"
+        },
+        "academyAndMarket": {
+          "type": "object"
+        },
+        "competitionsAndAwards": {
+          "type": "object"
+        },
+        "newsFeed": {
+          "type": "array"
+        },
+        "partitionKeys": {
+          "type": "array"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "careerId",
+        "version",
+        "seasonLabel",
+        "seasonStartYear",
+        "currentDateISO",
+        "currency",
+        "userClubId",
+        "userLeagueKey",
+        "userDivIndex",
+        "clubName",
+        "manager",
+        "tacticsState",
+        "boardAndFinance",
+        "academyAndMarket",
+        "competitionsAndAwards",
+        "newsFeed",
+        "partitionKeys",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "LeaguePartition": {
+      "title": "LeaguePartition",
+      "description": "Partisi data divisi liga (klub, klasemen, jadwal pertandingan, dan skuad pemain divisi tersebut) menggunakan Map & List native Firestore.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "careerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "partitionId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "leagueKey": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "divIndex": {
+          "type": "integer"
+        },
+        "leagueMeta": {
+          "type": "object"
+        },
+        "divisionData": {
+          "type": "object"
+        },
+        "clubSquads": {
+          "type": "object"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "careerId",
+        "partitionId",
+        "leagueKey",
+        "divIndex",
+        "leagueMeta",
+        "divisionData",
+        "clubSquads",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserAccount" },
+      "description": "Dokumen profil pengguna terautentikasi dan ID karier aktif."
+    },
+    "/users/{userId}/careers/{careerId}": {
+      "schema": { "$ref": "#/entities/CareerSummary" },
+      "description": "Ringkasan dan status inti karier sepak bola milik pengguna."
+    },
+    "/users/{userId}/careers/{careerId}/leaguePartitions/{partitionId}": {
+      "schema": { "$ref": "#/entities/LeaguePartition" },
+      "description": "Partisi per-divisi berisi klub, klasemen, jadwal, dan skuad pemain untuk menghindari batas dokumen 1 MiB."
+    }
+  }
+}
